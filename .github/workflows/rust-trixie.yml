@@ -15,7 +15,7 @@ jobs:
 
       - name: Install Tauri v1 build dependencies
         run: |
-          echo "deb http://debian.org bookworm main" > /etc/apt/sources.list.d/bookworm.list
+          echo "deb http://deb.debian.org/debian bookworm main" > /etc/apt/sources.list.d/bookworm.list
           apt-get update
           apt-get install -y --no-install-recommends \
             gcc g++ make curl ca-certificates pkg-config \
