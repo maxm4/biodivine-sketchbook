@@ -1,69 +1,43 @@
-name: Build Cluster Binary (Tauri v1)
+name: Build Cluster Binary
 
 on:
   workflow_dispatch:
   push:
     branches: [main, master]
 
-env:
-  BINARY_NAME: your-app-name
-
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
+    container: almalinux:8
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Tauri v1 system dependencies
+      - name: Install Tauri v1 build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.0-dev \
-            libsoup2.4-dev \
-            libgtk-3-dev \
-            librsvg2-dev \
-            libayatana-appindicator3-dev \
-            libssl-dev \
-            pkg-config \
-            patchelf
+          dnf install -y dnf-plugins-core
+          dnf config-manager --set-enabled powertools
+          dnf install -y gcc gcc-c++ make curl pkg-config \
+            webkit2gtk3-devel libsoup-devel gtk3-devel librsvg2-devel openssl-devel
 
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: mlugg/setup-zig@v1
-        with:
-          version: 0.13.0
-      - run: cargo install --locked cargo-zigbuild
+      - name: Install Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://rustup.rs | sh -s -- -y
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Build Rust backend (Tauri v1 / GLIBC 2.28)
+      - name: Build Rust backend
         working-directory: src-tauri
-        env:
-          PKG_CONFIG_ALLOW_CROSS: 1
         run: |
           mkdir -p ../dist && touch ../dist/index.html
-          cargo zigbuild --release --target x86_64-unknown-linux-gnu.2.28
+          cargo build --release
 
-      - name: Package self-contained Tauri v1 bundle
+      - name: Collect compiled binary
         run: |
-          mkdir -p bundle/libs bundle/webkit2gtk-4.0
-          BIN="src-tauri/target/x86_64-unknown-linux-gnu/release/${{ env.BINARY_NAME }}"
-          cp "$BIN" "bundle/${{ env.BINARY_NAME }}"
-          chmod +x "bundle/${{ env.BINARY_NAME }}"
-
-          # Copy all non-core runtime .so libraries
-          ldd "$BIN" | awk '/=> \// {print $3}' | grep -vE '/(libc|libm|libdl|librt|libpthread|libresolv|libgcc_s|libGL|libEGL|libdrm|libX11|libxcb|libwayland)\.so' | xargs -r cp -L -t bundle/libs/
-          cp -r /usr/lib/x86_64-linux-gnu/webkit2gtk-4.0/* bundle/webkit2gtk-4.0/ 2>/dev/null || true
-
-          # Patch RPATH so everything resolves locally from bundle/libs
-          patchelf --set-rpath '$ORIGIN/libs' "bundle/${{ env.BINARY_NAME }}"
-          find bundle/libs -name "*.so*" -exec patchelf --set-rpath '$ORIGIN' {} + 2>/dev/null || true
-          find bundle/webkit2gtk-4.0 -type f -exec patchelf --set-rpath '$ORIGIN/../libs' {} + 2>/dev/null || true
+          mkdir -p out
+          find src-tauri/target/release -maxdepth 1 -type f -executable ! -name "*.so*" -exec cp {} out/ \;
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.BINARY_NAME }}-oracle8
-          path: bundle/
+          name: cluster-binary
+          path: out/
           if-no-files-found: error
