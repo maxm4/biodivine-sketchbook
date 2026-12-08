@@ -51,23 +51,24 @@ struct Arguments {
 /// Copies the header + first `limit` data rows of `src` into a temp file.
 /// The file is deleted when the returned value is dropped.
 pub fn limit_csv(src: &str, limit: usize) -> NamedTempFile {
-    let mut reader = csv::Reader::from_path(src)?;
-    let headers = reader.headers()?.clone();
+    let mut reader = csv::Reader::from_path(src).expect("cannot open csv");
+    let headers = reader.headers().expect("cannot read header").clone();
 
     let tmp = tempfile::Builder::new()
         .prefix("limited_")
         .suffix(".csv")
-        .tempfile()?;
+        .tempfile()
+        .expect("cannot create temp file");
 
     {
         let mut writer = csv::Writer::from_writer(tmp.as_file());
-        writer.write_record(&headers)?;
+        writer.write_record(&headers).expect("cannot write header");
         for record in reader.records().take(limit) {
-            writer.write_record(&record?)?;
+            writer.write_record(&record.expect("bad csv row")).expect("cannot write row");
         }
-        writer.flush()?;
+        writer.flush().expect("cannot flush");
     }
-
+    
     tmp
 }
 
