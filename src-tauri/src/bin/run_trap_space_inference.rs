@@ -173,7 +173,7 @@ fn main() {
     let csv_path: &str;
     if let Some(limit) = args.obsLimit {
         tmp = limit_csv(&args.csv_path, limit);
-        csv_path = tmp.path().to_str();
+        csv_path = tmp.path().to_str().expect("temp path is not valid UTF-8");
     } else {
         csv_path = args.csv_path.as_str();
     };
