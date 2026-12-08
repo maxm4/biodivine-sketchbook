@@ -12,6 +12,9 @@ use std::io::Read;
 use std::sync::mpsc;
 use std::sync::mpsc::{Receiver, Sender};
 
+use anyhow::Result;
+use tempfile::NamedTempFile;
+
 /// Structure to collect CLI arguments
 #[derive(Parser)]
 #[clap(
@@ -37,9 +40,36 @@ struct Arguments {
     #[arg(long)]
     essential: bool,
 
+    /// Observation limit? Optional flag: None if omitted
+    #[arg(short, long)]
+    obsLimit: Option<u32>,
+    
     /// Time limit in whole seconds (1 or more)
     #[arg(short, long, value_parser = clap::value_parser!(u64).range(1..))]
     timeout: u64,
+}
+
+/// Copies the header + first `limit` data rows of `src` into a temp file.
+/// The file is deleted when the returned value is dropped.
+pub fn limit_csv(src: &str, limit: usize) -> Result<NamedTempFile> {
+    let mut reader = csv::Reader::from_path(src)?;
+    let headers = reader.headers()?.clone();
+
+    let tmp = tempfile::Builder::new()
+        .prefix("limited_")
+        .suffix(".csv")
+        .tempfile()?;
+
+    {
+        let mut writer = csv::Writer::from_writer(tmp.as_file());
+        writer.write_record(&headers)?;
+        for record in reader.records().take(limit) {
+            writer.write_record(&record?)?;
+        }
+        writer.flush()?;
+    }
+
+    Ok(tmp)
 }
 
 /// Create an inference solver, run the inference on a given sketch, and return results.
@@ -140,10 +170,19 @@ fn main() {
         .expect("Error reading provided aeon file.");
     let mut sketch = Sketch::from_aeon(&file_contents).expect("Error parsing the sketch.");
 
+    let tmp;
+    let csv_path: &str;
+    if let Some(limit) = args.limit {
+        tmp = limit_csv(&args.csv_path, limit)?;
+        csv_path = tmp.path().to_str();
+    } else {
+        csv_path = args.csv_path.as_str();
+    };
+
     // Process the csv data and add it to the sketch
     let data_id_str = "fps_data";
     sketch
-        .load_dataset(data_id_str, args.csv_path.as_str())
+        .load_dataset(data_id_str, csv_path)
         .expect("Error processing provided csv data file.");
 
     // Add fixed-point property referencing all observations of the dataset
