@@ -41,7 +41,7 @@ struct Arguments {
 
     /// Observation limit? Optional flag: None if omitted
     #[arg(short, long)]
-    obsLimit: Option<u32>,
+    obsLimit: Option<usize>,
     
     /// Time limit in whole seconds (1 or more)
     #[arg(short, long, value_parser = clap::value_parser!(u64).range(1..))]
