@@ -12,7 +12,6 @@ use std::io::Read;
 use std::sync::mpsc;
 use std::sync::mpsc::{Receiver, Sender};
 
-use anyhow::Result;
 use tempfile::NamedTempFile;
 
 /// Structure to collect CLI arguments
