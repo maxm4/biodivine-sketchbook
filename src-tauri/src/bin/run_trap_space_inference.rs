@@ -171,7 +171,7 @@ fn main() {
 
     let tmp;
     let csv_path: &str;
-    if let Some(limit) = args.limit {
+    if let Some(limit) = args.obsLimit {
         tmp = limit_csv(&args.csv_path, limit)?;
         csv_path = tmp.path().to_str();
     } else {
