@@ -50,7 +50,7 @@ struct Arguments {
 
 /// Copies the header + first `limit` data rows of `src` into a temp file.
 /// The file is deleted when the returned value is dropped.
-pub fn limit_csv(src: &str, limit: usize) -> Result<NamedTempFile> {
+pub fn limit_csv(src: &str, limit: usize) -> NamedTempFile {
     let mut reader = csv::Reader::from_path(src)?;
     let headers = reader.headers()?.clone();
 
@@ -68,7 +68,7 @@ pub fn limit_csv(src: &str, limit: usize) -> Result<NamedTempFile> {
         writer.flush()?;
     }
 
-    Ok(tmp)
+    tmp
 }
 
 /// Create an inference solver, run the inference on a given sketch, and return results.
